@@ -217,9 +217,9 @@ elif menu == "📁 Records & Export":
             csv_inc = df_inc.to_csv(index=False).encode("utf-8")
             st.download_button("⬇️ Download Incidents (CSV)", csv_inc, "incidents_report.csv", "text/csv")
             
-            st.subheader("Attached Site Photos")
+                       st.subheader("Attached Site Photos")
             for _, row in df_inc.iterrows():
-                                if row["photo_path"] and os.path.exists(row["photo_path"]):
+                if row["photo_path"] and os.path.exists(row["photo_path"]):
                     st.markdown(f"**ID #{row['id']} - {row['site_location']} | PM: {row['project_manager']} | SM: {row['safety_manager']} ({row['date']})**")
                     st.image(Image.open(row["photo_path"]), width=300)
 
