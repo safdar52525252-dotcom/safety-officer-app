@@ -3,13 +3,33 @@ import sqlite3
 import pandas as pd
 from datetime import datetime
 import os
+import base64
 from PIL import Image
 
-st.set_page_config(page_title="HSE Safety Officer Portal", page_icon="🦺", layout="wide")
+# --- CUSTOM WHITE SAFETY HELMET SVG ICON ---
+WHITE_HELMET_SVG = """
+<svg xmlns="http://w3.org" viewBox="0 0 120 120" width="90" height="90">
+  <circle cx="60" cy="60" r="56" fill="#1E293B"/>
+  <path d="M25 68 C25 42, 95 42, 95 68 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M52 43 L68 43 L66 68 L54 68 Z" fill="#F1F5F9"/>
+  <rect x="18" y="67" width="84" height="7" rx="3.5" fill="#E2E8F0"/>
+  <path d="M35 74 L42 86 L78 86 L85 74" fill="none" stroke="#94A3B8" stroke-width="2.5"/>
+</svg>
+"""
+HELMET_ICON_URI = "data:image/svg+xml;base64," + base64.b64encode(WHITE_HELMET_SVG.encode("utf-8")).decode("utf-8")
 
+# --- PAGE CONFIGURATION WITH WHITE HELMET ICON ---
+st.set_page_config(page_title="HSE Safety Officer Portal", page_icon=HELMET_ICON_URI, layout="wide")
+
+# --- PRE-FILLED PROJECT & SAFETY TEAM ---
+DEFAULT_PM = "Ahmad Ramzan"
+DEFAULT_SM = "Abdul Rahaman Hafifi"
+DEFAULT_SO = "Waqar Ahmad"
+
+# --- USER ACCOUNTS ---
 USERS = {
-    "admin": {"password": "1234", "role": "Safety Manager", "name": "Safety Manager"},
-    "officer1": {"password": "safety2026", "role": "Safety Officer", "name": "Safdar"}
+    "admin": {"password": "1234", "role": "Safety Manager", "name": DEFAULT_SM},
+    "officer1": {"password": "safety2026", "role": "Safety Officer", "name": DEFAULT_SO}
 }
 
 if "logged_in" not in st.session_state:
@@ -17,9 +37,11 @@ if "logged_in" not in st.session_state:
     st.session_state.username = ""
     st.session_state.user_info = {}
 
+# --- LOGIN SCREEN ---
 if not st.session_state.logged_in:
-    st.title("🦺 HSE Safety Portal — Login")
-    st.markdown("Please sign in with your authorized credentials to access site safety forms and records.")
+    st.markdown(f'<img src="{HELMET_ICON_URI}" width="80">', unsafe_allow_html=True)
+    st.title("HSE Safety Portal — Login")
+    st.markdown(f"**Project Manager:** {DEFAULT_PM} | **Safety Manager:** {DEFAULT_SM} | **Safety Officer:** {DEFAULT_SO}")
     
     with st.form("login_form"):
         username = st.text_input("Username")
@@ -97,8 +119,14 @@ def load_data(table_name):
     conn.close()
     return df
 
-st.sidebar.title("🦺 HSE Safety App")
-st.sidebar.success(f"Logged in as: **{st.session_state.user_info['name']}** ({st.session_state.user_info['role']})")
+# --- SIDEBAR WITH WHITE HELMET & TEAM NAMES ---
+st.sidebar.markdown(f'<img src="{HELMET_ICON_URI}" width="65">', unsafe_allow_html=True)
+st.sidebar.title("HSE Safety App")
+st.sidebar.info(
+    f"**Project Manager:** {DEFAULT_PM}\n\n"
+    f"**Safety Manager:** {DEFAULT_SM}\n\n"
+    f"**Safety Officer:** {DEFAULT_SO}"
+)
 
 menu = st.sidebar.radio(
     "Select Module:",
@@ -113,7 +141,8 @@ if st.sidebar.button("🚪 Logout"):
     st.rerun()
 
 if menu == "📊 Safety Dashboard":
-    st.title("📊 Live Safety Overview")
+    st.title("Live Safety Overview")
+    st.caption(f"Project Manager: {DEFAULT_PM} | Safety Manager: {DEFAULT_SM} | Safety Officer: {DEFAULT_SO}")
     df_insp = load_data("inspections")
     df_inc = load_data("incidents")
 
@@ -138,11 +167,11 @@ elif menu == "✅ Daily Site Inspection":
     with st.form("inspection_form", clear_on_submit=True):
         st.subheader("Project & Management Details")
         col1, col2 = st.columns(2)
-        project_manager = col1.text_input("Project Manager Name*", placeholder="e.g., Eng. Tariq")
-        safety_manager = col2.text_input("Safety Manager Name*", placeholder="e.g., Mr. Khalid")
+        project_manager = col1.text_input("Project Manager Name*", value=DEFAULT_PM)
+        safety_manager = col2.text_input("Safety Manager Name*", value=DEFAULT_SM)
         
         col3, col4 = st.columns(2)
-        safety_officer = col3.text_input("Safety Officer Name*", value=st.session_state.user_info["name"])
+        safety_officer = col3.text_input("Safety Officer Name*", value=DEFAULT_SO)
         site_location = col4.text_input("Site / Area Location*", placeholder="e.g., Zone B - Main Gate")
 
         st.subheader("Safety Checklist")
@@ -166,11 +195,11 @@ elif menu == "⚠️ Report Incident / Hazard":
     with st.form("incident_form", clear_on_submit=True):
         st.subheader("Project & Management Details")
         col1, col2 = st.columns(2)
-        project_manager = col1.text_input("Project Manager Name*", placeholder="e.g., Eng. Tariq")
-        safety_manager = col2.text_input("Safety Manager Name*", placeholder="e.g., Mr. Khalid")
+        project_manager = col1.text_input("Project Manager Name*", value=DEFAULT_PM)
+        safety_manager = col2.text_input("Safety Manager Name*", value=DEFAULT_SM)
         
         col3, col4 = st.columns(2)
-        safety_officer = col3.text_input("Safety Officer Name*", value=st.session_state.user_info["name"])
+        safety_officer = col3.text_input("Safety Officer Name*", value=DEFAULT_SO)
         site_location = col4.text_input("Exact Location*", placeholder="e.g., Substation Area")
         
         st.subheader("Incident Details")
@@ -195,23 +224,3 @@ elif menu == "⚠️ Report Incident / Hazard":
                     with open(photo_path, "wb") as f:
                         f.write(uploaded_photo.getbuffer())
                 
-                save_incident((timestamp, project_manager, safety_manager, safety_officer, site_location, incident_type, severity, description, action_taken, photo_path))
-                st.success("⚠️ Incident report logged!")
-
-elif menu == "📁 Records & Export":
-    st.title("📁 Saved Safety Records")
-    tab1, tab2 = st.tabs(["Inspection Logs", "Incident Logs"])
-    
-    with tab1:
-        df_insp = load_data("inspections")
-        st.dataframe(df_insp, use_container_width=True)
-        if not df_insp.empty:
-            csv_insp = df_insp.to_csv(index=False).encode("utf-8")
-            st.download_button("⬇️ Download Inspections (CSV)", csv_insp, "inspections_report.csv", "text/csv")
-            
-    with tab2:
-        df_inc = load_data("incidents")
-        st.dataframe(df_inc, use_container_width=True)
-        if not df_inc.empty:
-            csv_inc = df_inc.to_csv(index=False).encode("utf-8")
-            st.download_button("⬇️ Download Incidents (CSV)", csv_inc, "incidents_report.csv", "text/csv")
