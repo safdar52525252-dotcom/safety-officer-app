@@ -18,13 +18,14 @@ WHITE_HELMET_SVG = """
 """
 HELMET_ICON_URI = "data:image/svg+xml;base64," + base64.b64encode(WHITE_HELMET_SVG.encode("utf-8")).decode("utf-8")
 
-# --- PAGE CONFIGURATION WITH WHITE HELMET ICON ---
-st.set_page_config(page_title="HSE Safety Officer Portal", page_icon=HELMET_ICON_URI, layout="wide")
-
-# --- PRE-FILLED PROJECT & SAFETY TEAM ---
+# --- COMPANY & TEAM CONFIGURATION ---
+COMPANY_NAME = "S3 Specialized Security Services"
 DEFAULT_PM = "Ahmad Ramzan"
 DEFAULT_SM = "Abdul Rahaman Hafifi"
 DEFAULT_SO = "Waqar Ahmad"
+
+# --- PAGE CONFIGURATION WITH WHITE HELMET ICON ---
+st.set_page_config(page_title=f"{COMPANY_NAME} | HSE Portal", page_icon=HELMET_ICON_URI, layout="wide")
 
 # --- USER ACCOUNTS ---
 USERS = {
@@ -40,7 +41,8 @@ if "logged_in" not in st.session_state:
 # --- LOGIN SCREEN ---
 if not st.session_state.logged_in:
     st.markdown(f'<img src="{HELMET_ICON_URI}" width="80">', unsafe_allow_html=True)
-    st.title("HSE Safety Portal — Login")
+    st.title(COMPANY_NAME)
+    st.subheader("HSE Safety Officer Portal — Login")
     st.markdown(f"**Project Manager:** {DEFAULT_PM} | **Safety Manager:** {DEFAULT_SM} | **Safety Officer:** {DEFAULT_SO}")
     
     with st.form("login_form"):
@@ -61,15 +63,20 @@ if not st.session_state.logged_in:
 UPLOAD_DIR = "incident_photos"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+# --- DATABASE SETUP (v3 with Department, Activity & Equipment) ---
 def init_db():
-    conn = sqlite3.connect("safety_data_v2.db")
+    conn = sqlite3.connect("safety_data_v3.db")
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS inspections (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     date TEXT,
+                    company TEXT,
                     project_manager TEXT,
                     safety_manager TEXT,
                     safety_officer TEXT,
+                    department TEXT,
+                    activity_type TEXT,
+                    equipment_used TEXT,
                     site_location TEXT,
                     ppe_compliance TEXT,
                     housekeeping TEXT,
@@ -80,9 +87,13 @@ def init_db():
     c.execute('''CREATE TABLE IF NOT EXISTS incidents (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     date TEXT,
+                    company TEXT,
                     project_manager TEXT,
                     safety_manager TEXT,
                     safety_officer TEXT,
+                    department TEXT,
+                    activity_type TEXT,
+                    equipment_used TEXT,
                     site_location TEXT,
                     incident_type TEXT,
                     severity TEXT,
@@ -96,32 +107,33 @@ def init_db():
 init_db()
 
 def save_inspection(data):
-    conn = sqlite3.connect("safety_data_v2.db")
+    conn = sqlite3.connect("safety_data_v3.db")
     c = conn.cursor()
     c.execute('''INSERT INTO inspections 
-                 (date, project_manager, safety_manager, safety_officer, site_location, ppe_compliance, housekeeping, electrical_safety, fire_extinguishers, remarks)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', data)
+                 (date, company, project_manager, safety_manager, safety_officer, department, activity_type, equipment_used, site_location, ppe_compliance, housekeeping, electrical_safety, fire_extinguishers, remarks)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', data)
     conn.commit()
     conn.close()
 
 def save_incident(data):
-    conn = sqlite3.connect("safety_data_v2.db")
+    conn = sqlite3.connect("safety_data_v3.db")
     c = conn.cursor()
     c.execute('''INSERT INTO incidents 
-                 (date, project_manager, safety_manager, safety_officer, site_location, incident_type, severity, description, action_taken, photo_path)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', data)
+                 (date, company, project_manager, safety_manager, safety_officer, department, activity_type, equipment_used, site_location, incident_type, severity, description, action_taken, photo_path)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', data)
     conn.commit()
     conn.close()
 
 def load_data(table_name):
-    conn = sqlite3.connect("safety_data_v2.db")
+    conn = sqlite3.connect("safety_data_v3.db")
     df = pd.read_sql_query(f"SELECT * FROM {table_name} ORDER BY id DESC", conn)
     conn.close()
     return df
 
-# --- SIDEBAR WITH WHITE HELMET & TEAM NAMES ---
+# --- SIDEBAR WITH COMPANY, HELMET & TEAM NAMES ---
 st.sidebar.markdown(f'<img src="{HELMET_ICON_URI}" width="65">', unsafe_allow_html=True)
-st.sidebar.title("HSE Safety App")
+st.sidebar.title(COMPANY_NAME)
+st.sidebar.caption("HSE Field Safety Management")
 st.sidebar.info(
     f"**Project Manager:** {DEFAULT_PM}\n\n"
     f"**Safety Manager:** {DEFAULT_SM}\n\n"
@@ -140,9 +152,14 @@ if st.sidebar.button("🚪 Logout"):
     st.session_state.user_info = {}
     st.rerun()
 
+# ==========================================
+# 1. SAFETY DASHBOARD
+# ==========================================
 if menu == "📊 Safety Dashboard":
-    st.title("Live Safety Overview")
+    st.title(f"{COMPANY_NAME}")
+    st.subheader("📊 Live HSE Safety Overview")
     st.caption(f"Project Manager: {DEFAULT_PM} | Safety Manager: {DEFAULT_SM} | Safety Officer: {DEFAULT_SO}")
+    
     df_insp = load_data("inspections")
     df_inc = load_data("incidents")
 
@@ -156,71 +173,60 @@ if menu == "📊 Safety Dashboard":
     st.subheader("Recent Incident Reports")
     if not df_inc.empty:
         st.dataframe(
-            df_inc[["date", "site_location", "project_manager", "safety_manager", "safety_officer", "incident_type", "severity"]],
+            df_inc[["date", "department", "activity_type", "equipment_used", "site_location", "incident_type", "severity"]],
             use_container_width=True
         )
     else:
         st.info("No incidents reported yet. Keep up the safe work!")
 
+# ==========================================
+# 2. DAILY SITE INSPECTION CHECKLIST
+# ==========================================
 elif menu == "✅ Daily Site Inspection":
     st.title("✅ Daily Site Safety Inspection")
+    st.caption(f"Company: **{COMPANY_NAME}**")
+    
     with st.form("inspection_form", clear_on_submit=True):
-        st.subheader("Project & Management Details")
-        col1, col2 = st.columns(2)
+        st.subheader("1. Project & Management Details")
+        col1, col2, col3 = st.columns(3)
         project_manager = col1.text_input("Project Manager Name*", value=DEFAULT_PM)
         safety_manager = col2.text_input("Safety Manager Name*", value=DEFAULT_SM)
-        
-        col3, col4 = st.columns(2)
         safety_officer = col3.text_input("Safety Officer Name*", value=DEFAULT_SO)
-        site_location = col4.text_input("Site / Area Location*", placeholder="e.g., Zone B - Main Gate")
+        
+        st.subheader("2. Department, Activity & Equipment")
+        col4, col5 = st.columns(2)
+        department = col4.selectbox(
+            "Department*",
+            [
+                "Security Systems & CCTV",
+                "Network & Fiber Optics",
+                "Access Control & Barriers",
+                "Electrical & Power",
+                "Civil & Trenching",
+                "Operations & Maintenance",
+                "General HSE / Management"
+            ]
+        )
+        site_location = col5.text_input("Site / Area Location*", placeholder="e.g., Gate 2 - Perimeter Wall")
+        
+        col6, col7 = st.columns(2)
+        activity_type = col6.text_input("Type of Activity*", placeholder="e.g., CCTV Pole Installation, Fiber Splicing, Working at Height")
+        equipment_used = col7.text_input("Equipment / Tools Used*", placeholder="e.g., Boom Lift, Ladder, Power Drill, Fusion Splicer")
 
-        st.subheader("Safety Checklist")
-        ppe = st.selectbox("1. Workers wearing required PPE (Helmet, Vest, Boots)?", ["Pass", "Fail", "N/A"])
-        housekeeping = st.selectbox("2. Walkways clear & housekeeping maintained?", ["Pass", "Fail", "N/A"])
-        electrical = st.selectbox("3. Cables, DB panels & grounding safe?", ["Pass", "Fail", "N/A"])
+        st.subheader("3. Safety Checklist")
+        ppe = st.selectbox("1. Workers wearing required PPE (Helmet, Vest, Boots, Harness)?", ["Pass", "Fail", "N/A"])
+        housekeeping = st.selectbox("2. Work area barricaded, walkways clear & housekeeping maintained?", ["Pass", "Fail", "N/A"])
+        electrical = st.selectbox("3. Power tools, cables, DB panels & grounding safe?", ["Pass", "Fail", "N/A"])
         fire = st.selectbox("4. Fire extinguishers inspected & accessible?", ["Pass", "Fail", "N/A"])
-        remarks = st.text_area("Corrective Actions / Remarks", placeholder="Note any unsafe conditions...")
+        remarks = st.text_area("Corrective Actions / Remarks", placeholder="Note any unsafe conditions or permit numbers...")
         
         submitted = st.form_submit_button("Submit Inspection Report")
         if submitted:
-            if not project_manager or not safety_manager or not safety_officer or not site_location:
-                st.error("Please fill in Project Manager, Safety Manager, Safety Officer, and Site Location.")
+            if not project_manager or not safety_manager or not safety_officer or not site_location or not activity_type or not equipment_used:
+                st.error("Please fill in all required (*) fields including Department, Activity Type, Equipment Used, and Location.")
             else:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-                save_inspection((timestamp, project_manager, safety_manager, safety_officer, site_location, ppe, housekeeping, electrical, fire, remarks))
+                save_inspection((timestamp, COMPANY_NAME, project_manager, safety_manager, safety_officer, department, activity_type, equipment_used, site_location, ppe, housekeeping, electrical, fire, remarks))
                 st.success("✅ Inspection saved successfully!")
 
-elif menu == "⚠️ Report Incident / Hazard":
-    st.title("⚠️ Incident & Hazard Report")
-    with st.form("incident_form", clear_on_submit=True):
-        st.subheader("Project & Management Details")
-        col1, col2 = st.columns(2)
-        project_manager = col1.text_input("Project Manager Name*", value=DEFAULT_PM)
-        safety_manager = col2.text_input("Safety Manager Name*", value=DEFAULT_SM)
-        
-        col3, col4 = st.columns(2)
-        safety_officer = col3.text_input("Safety Officer Name*", value=DEFAULT_SO)
-        site_location = col4.text_input("Exact Location*", placeholder="e.g., Substation Area")
-        
-        st.subheader("Incident Details")
-        col5, col6 = st.columns(2)
-        incident_type = col5.selectbox("Report Type", ["Near-Miss", "Unsafe Act", "Unsafe Condition", "First Aid Injury", "Property Damage"])
-        severity = col6.selectbox("Severity Level", ["Low", "Medium", "High"])
-        
-        description = st.text_area("What happened? (Detailed Description)*")
-        action_taken = st.text_area("Immediate Action Taken")
-        uploaded_photo = st.file_uploader("Upload Site Photo (Optional)", type=["jpg", "jpeg", "png"])
-        
-        submitted = st.form_submit_button("Submit Incident Report")
-        if submitted:
-            if not project_manager or not safety_manager or not safety_officer or not site_location or not description:
-                st.error("Please complete all required (*) fields.")
-            else:
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-                photo_path = ""
-                if uploaded_photo is not None:
-                    file_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uploaded_photo.name}"
-                    photo_path = os.path.join(UPLOAD_DIR, file_name)
-                    with open(photo_path, "wb") as f:
-                        f.write(uploaded_photo.getbuffer())
-                
+# ==========================================
