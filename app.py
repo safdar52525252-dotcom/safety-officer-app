@@ -219,6 +219,6 @@ elif menu == "📁 Records & Export":
             
             st.subheader("Attached Site Photos")
             for _, row in df_inc.iterrows():
-                if row["photo_path"] and os.path.exists(row["photo_path"]):                    st.markdown(f"**ID #{row['id']} - {row['site_location']} | PM: {row['project_manager']} | SM: {row['safety_manager']} ({row['date']})**")
+                if row["photo_path"] and os.path.exists(row["photo_path"]): st.markdown(f"**ID #{row['id']} - {row['site_location']} | PM: {row['project_manager']} | SM: {row['safety_manager']} ({row['date']})**")
                     st.image(Image.open(row["photo_path"]), width=300)
 
